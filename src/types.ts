@@ -34,6 +34,7 @@ export type OutniteEvent = {
   isFree: boolean
   interestCount: number
   friendIds: string[]
+  friends?: Friend[]
   dressCode?: string
   doorNote?: string
 }

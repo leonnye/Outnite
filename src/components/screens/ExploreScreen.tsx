@@ -16,6 +16,7 @@ type Props = {
   onProfile: () => void
   onCreate: () => void
   onOpen: (event: OutniteEvent) => void
+  profileInitials: string
 }
 
 export function ExploreScreen({
@@ -31,6 +32,7 @@ export function ExploreScreen({
   onProfile,
   onCreate,
   onOpen,
+  profileInitials,
 }: Props) {
   const filtered = events.filter((event) => {
     const hoodOk = neighborhood === 'All Accra' || event.neighborhood === neighborhood
@@ -39,8 +41,11 @@ export function ExploreScreen({
   })
 
   const popular = [...filtered]
-    .filter((event) => event.friendIds.length > 0)
-    .sort((a, b) => b.friendIds.length - a.friendIds.length)
+    .filter((event) => (event.friends?.length ?? event.friendIds.length) > 0)
+    .sort(
+      (a, b) =>
+        (b.friends?.length ?? b.friendIds.length) - (a.friends?.length ?? a.friendIds.length),
+    )
 
   return (
     <div className="flex h-full flex-col">
@@ -84,7 +89,7 @@ export function ExploreScreen({
               className="grid h-10 w-10 place-items-center rounded-full bg-[var(--ink)] text-[12px] font-bold text-[var(--canvas)]"
               aria-label="Open profile"
             >
-              YO
+              {profileInitials}
             </button>
           </div>
         </div>

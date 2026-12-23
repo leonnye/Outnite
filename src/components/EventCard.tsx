@@ -13,7 +13,7 @@ type Props = {
 export function EventCard({ event, origin, rsvp, onOpen }: Props) {
   const friends = friendsFor(event)
   const distance = formatDistance(haversineKm(origin, event))
-  const flames = event.interestCount + (rsvp ? 1 : 0)
+  const flames = event.interestCount
 
   return (
     <button
@@ -43,7 +43,10 @@ export function EventCard({ event, origin, rsvp, onOpen }: Props) {
           {friends.length > 0 ? (
             <AvatarStack friends={friends} />
           ) : (
-            <p className="text-[12px] text-[var(--muted)]">{event.neighborhood}</p>
+            <p className="text-[12px] text-[var(--muted)]">
+              {rsvp ? `${rsvp === 'going' ? 'Going' : 'Interested'} · ` : ''}
+              {event.neighborhood}
+            </p>
           )}
         </div>
       </div>

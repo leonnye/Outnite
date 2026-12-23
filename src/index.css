@@ -53,6 +53,18 @@ select {
   font: inherit;
 }
 
+input,
+textarea,
+select {
+  color: var(--ink);
+  border: 1px solid var(--line);
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--muted);
+}
+
 button {
   cursor: pointer;
 }

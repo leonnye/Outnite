@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { AuthScreen } from './components/AuthScreen'
 import { BottomNav } from './components/BottomNav'
 import { EventDetail } from './components/EventDetail'
 import { NewEventSheet } from './components/NewEventSheet'
@@ -9,32 +10,23 @@ import { CalendarScreen } from './components/screens/CalendarScreen'
 import { ExploreScreen } from './components/screens/ExploreScreen'
 import { MapScreen } from './components/screens/MapScreen'
 import { SearchScreen } from './components/screens/SearchScreen'
-import { ACCRA_CENTER, SEED_EVENTS } from './data/accra'
-import type { Category, Coords, OutniteEvent, RsvpStatus, Tab, Theme } from './types'
+import { ACCRA_CENTER } from './data/accra'
+import {
+  createEvent,
+  getEvents,
+  getFriends,
+  getMe,
+  logout,
+  setRsvp,
+  type SessionUser,
+} from './lib/api'
+import type { Category, Coords, Friend, OutniteEvent, RsvpStatus, Tab, Theme } from './types'
 
 const THEME_KEY = 'outnite-theme'
-const RSVP_KEY = 'outnite-rsvps'
-const EVENTS_KEY = 'outnite-custom-events'
 
 function readTheme(): Theme {
   const stored = localStorage.getItem(THEME_KEY)
   return stored === 'dark' ? 'dark' : 'light'
-}
-
-function readRsvps(): Record<string, RsvpStatus> {
-  try {
-    return JSON.parse(localStorage.getItem(RSVP_KEY) ?? '{}') as Record<string, RsvpStatus>
-  } catch {
-    return {}
-  }
-}
-
-function readCustomEvents(): OutniteEvent[] {
-  try {
-    return JSON.parse(localStorage.getItem(EVENTS_KEY) ?? '[]') as OutniteEvent[]
-  } catch {
-    return []
-  }
 }
 
 export default function App() {
@@ -52,16 +44,20 @@ export default function App() {
     date.setHours(0, 0, 0, 0)
     return date
   })
-  const [rsvps, setRsvps] = useState<Record<string, RsvpStatus>>(readRsvps)
-  const [customEvents, setCustomEvents] = useState<OutniteEvent[]>(readCustomEvents)
+  const [user, setUser] = useState<SessionUser | null>(null)
+  const [authReady, setAuthReady] = useState(false)
+  const [events, setEvents] = useState<OutniteEvent[]>([])
+  const [rsvps, setRsvps] = useState<Record<string, RsvpStatus>>({})
+  const [friends, setFriends] = useState<Friend[]>([])
+  const [loadError, setLoadError] = useState<string | null>(null)
   const [activeEvent, setActiveEvent] = useState<OutniteEvent | null>(null)
   const [mapSelection, setMapSelection] = useState<OutniteEvent | null>(null)
   const [profileOpen, setProfileOpen] = useState(false)
   const [createOpen, setCreateOpen] = useState(false)
   const [userLocation, setUserLocation] = useState<Coords | null>(null)
 
-  const events = useMemo(() => [...customEvents, ...SEED_EVENTS], [customEvents])
   const origin = userLocation ?? ACCRA_CENTER
+  const visibleEvents = useMemo(() => events, [events])
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme
@@ -69,12 +65,23 @@ export default function App() {
   }, [theme])
 
   useEffect(() => {
-    localStorage.setItem(RSVP_KEY, JSON.stringify(rsvps))
-  }, [rsvps])
+    getMe()
+      .then((result) => setUser(result.user))
+      .catch(() => setUser(null))
+      .finally(() => setAuthReady(true))
+  }, [])
 
   useEffect(() => {
-    localStorage.setItem(EVENTS_KEY, JSON.stringify(customEvents))
-  }, [customEvents])
+    if (!user) return
+    Promise.all([getEvents(), getFriends()])
+      .then(([eventResult, friendResult]) => {
+        setEvents(eventResult.events)
+        setRsvps(eventResult.rsvps)
+        setFriends(friendResult.friends)
+        setLoadError(null)
+      })
+      .catch((error: Error) => setLoadError(error.message))
+  }, [user])
 
   const enterApp = (nextTab: Tab = 'explore') => {
     setEntered(true)
@@ -92,6 +99,12 @@ export default function App() {
     })
   }
 
+  const refreshEvent = (event: OutniteEvent) => {
+    setEvents((current) => current.map((item) => (item.id === event.id ? event : item)))
+    setActiveEvent((current) => (current?.id === event.id ? event : current))
+    setMapSelection((current) => (current?.id === event.id ? event : current))
+  }
+
   return (
     <div className="stage">
       <div className="phone">
@@ -104,11 +117,24 @@ export default function App() {
             }}
             onMap={() => enterApp('map')}
           />
+        ) : !authReady ? (
+          <div className="grid h-full place-items-center text-[14px] text-[var(--muted)]">Loading outnite...</div>
+        ) : !user ? (
+          <AuthScreen
+            onSignedIn={(nextUser) => {
+              setUser(nextUser)
+            }}
+          />
         ) : (
           <div className="relative h-full">
-            {tab === 'explore' ? (
+            {loadError ? (
+              <div className="grid h-full place-items-center px-6 text-center text-[14px] text-[var(--muted)]">
+                {loadError}
+              </div>
+            ) : null}
+            {!loadError && tab === 'explore' ? (
               <ExploreScreen
-                events={events}
+                events={visibleEvents}
                 origin={origin}
                 neighborhood={neighborhood}
                 category={category}
@@ -120,11 +146,12 @@ export default function App() {
                 onProfile={() => setProfileOpen(true)}
                 onCreate={() => setCreateOpen(true)}
                 onOpen={setActiveEvent}
+                profileInitials={user.initials}
               />
             ) : null}
-            {tab === 'map' ? (
+            {!loadError && tab === 'map' ? (
               <MapScreen
-                events={events}
+                events={visibleEvents}
                 origin={origin}
                 neighborhood={neighborhood}
                 selected={mapSelection}
@@ -135,9 +162,9 @@ export default function App() {
                 onLocate={locate}
               />
             ) : null}
-            {tab === 'calendar' ? (
+            {!loadError && tab === 'calendar' ? (
               <CalendarScreen
-                events={events}
+                events={visibleEvents}
                 origin={origin}
                 selectedDate={selectedDate}
                 mineOnly={mineOnly}
@@ -147,9 +174,9 @@ export default function App() {
                 onOpen={setActiveEvent}
               />
             ) : null}
-            {tab === 'search' ? (
+            {!loadError && tab === 'search' ? (
               <SearchScreen
-                events={events}
+                events={visibleEvents}
                 origin={origin}
                 query={query}
                 freeOnly={freeOnly}
@@ -171,25 +198,46 @@ export default function App() {
                 rsvp={rsvps[activeEvent.id]}
                 onClose={() => setActiveEvent(null)}
                 onRsvp={(status) => {
-                  setRsvps((current) => {
-                    const next = { ...current }
-                    if (!status) delete next[activeEvent.id]
-                    else next[activeEvent.id] = status
-                    return next
+                  void setRsvp(activeEvent.id, status).then((result) => {
+                    refreshEvent(result.event)
+                    setRsvps((current) => {
+                      const next = { ...current }
+                      if (!result.rsvp) delete next[activeEvent.id]
+                      else next[activeEvent.id] = result.rsvp
+                      return next
+                    })
                   })
                 }}
               />
             ) : null}
 
-            {profileOpen ? <ProfileSheet onClose={() => setProfileOpen(false)} /> : null}
+            {profileOpen ? (
+              <ProfileSheet
+                user={user}
+                friends={friends}
+                onClose={() => setProfileOpen(false)}
+                onLogout={() => {
+                  void logout().then(() => {
+                    setProfileOpen(false)
+                    setUser(null)
+                    setEvents([])
+                    setRsvps({})
+                    setFriends([])
+                  })
+                }}
+              />
+            ) : null}
             {createOpen ? (
               <NewEventSheet
                 onClose={() => setCreateOpen(false)}
-                onCreate={(event) => {
-                  setCustomEvents((current) => [event, ...current])
-                  setCreateOpen(false)
-                  setTab('explore')
-                  setActiveEvent(event)
+                onCreate={(payload) => {
+                  void createEvent(payload).then((result) => {
+                    setEvents((current) => [result.event, ...current])
+                    setRsvps((current) => ({ ...current, [result.event.id]: 'going' }))
+                    setCreateOpen(false)
+                    setTab('explore')
+                    setActiveEvent(result.event)
+                  })
                 }}
               />
             ) : null}

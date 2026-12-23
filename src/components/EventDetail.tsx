@@ -20,7 +20,7 @@ type Props = {
 
 export function EventDetail({ event, origin, rsvp, onClose, onRsvp }: Props) {
   const friends = friendsFor(event)
-  const flames = event.interestCount + (rsvp ? 1 : 0)
+  const flames = event.interestCount
 
   const nextStatus = (): RsvpStatus | null => {
     if (!rsvp) return 'interested'

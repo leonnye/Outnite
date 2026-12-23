@@ -56,6 +56,7 @@ export function sameDay(iso: string, date: Date) {
 }
 
 export function friendsFor(event: OutniteEvent): Friend[] {
+  if (event.friends) return event.friends
   return event.friendIds
     .map((id) => FRIENDS.find((friend) => friend.id === id))
     .filter((friend): friend is Friend => Boolean(friend))

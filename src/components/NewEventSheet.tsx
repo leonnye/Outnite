@@ -1,11 +1,17 @@
 import { useState, type FormEvent } from 'react'
 import { X } from 'lucide-react'
 import { CATEGORIES, NEIGHBORHOODS } from '../data/accra'
-import type { Category, OutniteEvent } from '../types'
+import type { Category } from '../types'
 
 type Props = {
   onClose: () => void
-  onCreate: (event: OutniteEvent) => void
+  onCreate: (payload: {
+    title: string
+    venue: string
+    neighborhood: string
+    category: Category
+    priceLabel: string
+  }) => void
 }
 
 export function NewEventSheet({ onClose, onCreate }: Props) {
@@ -17,28 +23,12 @@ export function NewEventSheet({ onClose, onCreate }: Props) {
 
   const submit = (event: FormEvent) => {
     event.preventDefault()
-    const hood = NEIGHBORHOODS.find((item) => item.name === neighborhood) ?? NEIGHBORHOODS[1]
-    const starts = new Date()
-    starts.setHours(starts.getHours() + 4, 0, 0, 0)
-
     onCreate({
-      id: `custom-${Date.now()}`,
       title: title.trim(),
-      description: 'A new plot posted from outnite.',
-      category,
-      cover:
-        'https://images.unsplash.com/photo-1492684223066-81342ee5ff30?auto=format&fit=crop&w=900&q=70',
-      hostName: 'You',
-      hostHandle: '@you',
       venue: venue.trim(),
-      neighborhood: hood.name === 'All Accra' ? 'Osu' : hood.name,
-      lat: hood.lat,
-      lng: hood.lng,
-      startsAt: starts.toISOString(),
+      neighborhood,
+      category,
       priceLabel: priceLabel.trim() || 'Free entry',
-      isFree: /free/i.test(priceLabel),
-      interestCount: 1,
-      friendIds: [],
     })
   }
 
